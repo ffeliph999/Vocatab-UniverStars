@@ -205,9 +205,7 @@ export class SidePanel {
     const opt = (vb: string, n: string, label: string) =>
       `<option value="${vb}\t${n}" ${vb === (cur?.key ?? "") && n === t.voice ? "selected" : ""}>${label}</option>`;
     const options = eng
-      ? eng.info!.voicebanks.map((vb) => eng.info!.voicebanks.length > 1
-        ? `<optgroup label="${vb.name}">${vb.singers.map((x) => opt(vb.key, x.name, singerDisplay(x, x.name))).join("")}</optgroup>`
-        : vb.singers.map((x) => opt(vb.key, x.name, singerDisplay(x, x.name))).join("")).join("")
+      ? eng.info!.voicebanks.flatMap((vb) => vb.singers.map((x) => opt(vb.key, x.name, singerDisplay(x, x.name)))).join("")
       : ["ritsu", "natsume", "oniku"].map((n) => opt("", n, n)).join("");
     const LANG_NAMES: Record<string, string> = { ja: tx("日本語"), ko: tx("韓国語") };
     const langCode = cur?.language ?? "ja";
