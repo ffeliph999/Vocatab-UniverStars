@@ -1,0 +1,22 @@
+# Tsuyone Dudu: fine-tune do LeapSinger v2 (acústico) e do PrettyPitch (F0 e duração das consoantes).
+# O id 1 é o slot do modelo base que esta voz ocupa; os slots 0 e 2 não são usados (speakers.json não os traz).
+name: Tsuyone Dudu (LeapSinger fine-tune)
+language: ja
+pipeline: prettypitch_leapsinger
+grid: {sample_rate: 44100, hop: 256}
+code:
+  prettypitch: ../../../PrettyPitch   # só a versão Python local usa (ou o PRETTYPITCH_ROOT); o site lê o web.json
+models:
+  acoustic: acoustic.onnx
+  speakers: speakers.json
+  f0: f0.onnx
+  cons_dur: cons_dur.onnx
+  cons_dur_profile: cons_dur_profile.json
+singers:
+  - {id: 1, name: Tsuyone_Dudu, display: {ja: Tsuyone Dudu, en: Tsuyone Dudu}}
+default_vocoder: nhvsing_v3_3
+publish: true
+credits: >-
+  Voz: Tsuyone Dudu (Duarte Alves).
+  Modelos ajustados a partir do LeapSinger v2 e do PrettyPitch (wavtechyukky), cujos modelos base foram treinados com
+  Oniku Kurumi, Natsume Yuuri e Namine Ritsu (veja CREDITS.txt e 夏目悠李_利用規約.txt). Uso pessoal e não comercial.

@@ -1,6 +1,29 @@
 {
  "voicebanks": [
   {
+   "key": "dudu",
+   "name": "Tsuyone Dudu (LeapSinger fine-tune)",
+   "language": "ja",
+   "singers": [
+    {
+     "id": 1,
+     "name": "Tsuyone_Dudu",
+     "display": {
+      "ja": "Tsuyone Dudu",
+      "en": "Tsuyone Dudu"
+     }
+    }
+   ],
+   "default_vocoder": "nhvsing_v3_3",
+   "credits": "Voz: Tsuyone Dudu (Duarte Alves). Modelos ajustados a partir do LeapSinger v2 e do PrettyPitch (wavtechyukky), cujos modelos base foram treinados com Oniku Kurumi, Natsume Yuuri e Namine Ritsu (veja CREDITS.txt e 夏目悠李_利用規約.txt). Uso pessoal e não comercial.",
+   "web": "voicebanks/dudu/web.json",
+   "bytes": {
+    "acoustic": 54078208,
+    "f0": 7460155,
+    "cons_dur": 120201
+   }
+  },
+  {
    "key": "kazuo_rinly",
    "name": "Kazuo & Rinly (LeapSinger fine-tune)",
    "language": "ja",

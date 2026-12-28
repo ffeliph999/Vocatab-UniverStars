@@ -6,6 +6,7 @@ __pycache__/
 # Voicebanks e vocoders: só o que este repositório publica (Kazuo & Rinly e o NHVSing reexportado).
 voicebanks/*
 !voicebanks/kazuo_rinly/
+!voicebanks/dudu/
 
 # プロジェクトと楽譜（歌詞・旋律は著作物のことが多いので入れない）
 svs_data/
