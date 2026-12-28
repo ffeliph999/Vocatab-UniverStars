@@ -2,7 +2,7 @@
  "voicebanks": [
   {
    "key": "dudu",
-   "name": "Tsuyone Dudu (LeapSinger fine-tune)",
+   "name": "Tsuyone Dudu",
    "language": "ja",
    "singers": [
     {
@@ -25,7 +25,7 @@
   },
   {
    "key": "kazuo_rinly",
-   "name": "Kazuo & Rinly (LeapSinger fine-tune)",
+   "name": "Kazuo & Rinly",
    "language": "ja",
    "singers": [
     {

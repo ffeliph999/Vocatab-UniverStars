@@ -1,6 +1,6 @@
 # Tsuyone Dudu: fine-tune do LeapSinger v2 (acústico) e do PrettyPitch (F0 e duração das consoantes).
 # O id 1 é o slot do modelo base que esta voz ocupa; os slots 0 e 2 não são usados (speakers.json não os traz).
-name: Tsuyone Dudu (LeapSinger fine-tune)
+name: Tsuyone Dudu
 language: ja
 pipeline: prettypitch_leapsinger
 grid: {sample_rate: 44100, hop: 256}

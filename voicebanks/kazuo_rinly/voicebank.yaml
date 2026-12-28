@@ -1,6 +1,6 @@
 # Otomi Kazuo e Otozora Rinly: fine-tune do LeapSinger v2 (acústico) e do PrettyPitch (F0 e duração das consoantes).
 # Os ids 1 e 2 são os slots do modelo base que as duas vozes ocupam; o slot 0 não é usado (speakers.json não o traz).
-name: Kazuo & Rinly (LeapSinger fine-tune)
+name: Kazuo & Rinly
 language: ja
 pipeline: prettypitch_leapsinger
 grid: {sample_rate: 44100, hop: 256}
