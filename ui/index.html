@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VocaTab</title>
 <link rel="icon" href="data:,">
+<!-- テーマを最初の描画より前に当てる（保存したテーマと違う色が一瞬出ないように）。中身は theme.ts の loadSettings と同じ鍵 -->
+<script>
+(function () {
+  var theme = "dark";
+  try {
+    var s = JSON.parse(localStorage.getItem("svs-editor-settings") || "{}");
+    if (s && (s.theme === "light" || s.theme === "universtars" || s.theme === "dark")) theme = s.theme;
+  } catch (e) {}
+  document.documentElement.setAttribute("data-theme", theme);
+  document.documentElement.style.colorScheme = theme === "light" ? "light" : "dark";
+})();
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -14,7 +26,7 @@
   <aside id="sidebar">
     <div class="side-brand">
       <span class="brand"><span class="logo"></span>VocaTab<span class="tag" data-i18n="モック">モック</span></span>
-      <button id="btn-settings" class="icon-btn" data-i18n-title="設定（言語・アクセントカラー・mel の配色）"></button>
+      <button id="btn-settings" class="icon-btn" data-i18n-title="設定（テーマ・立ち絵・言語・アクセントカラー）"></button>
     </div>
     <div class="side-file">
       <button id="btn-file" class="menu-btn" data-i18n="ファイル ▾">ファイル ▾</button>
@@ -61,6 +73,7 @@
         </div>
         <span class="grow"></span>
         <button id="btn-export" class="btn primary" data-i18n-title="WAV に書き出す"></button>
+        <button id="btn-settings-top" class="icon-btn" data-i18n-title="設定（テーマ・立ち絵・言語・アクセントカラー）"></button>
       </div>
       <div id="arr-body"><canvas id="arr-canvas"></canvas></div>
       <div id="arr-resizer" class="hresizer" data-i18n-title="上下にドラッグ: トラック一覧の高さを変更（ダブルクリック: 全トラックが収まる高さ）"></div>

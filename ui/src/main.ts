@@ -14,6 +14,7 @@ import { defaultFx, isAudioTrack, secPerTick, TPQ, type Track, trackRegion } fro
 import { MelPanel } from "./melview";
 import { ParamPanel } from "./paramview";
 import { PianoRoll, type Tool } from "./pianoroll";
+import { initPortraits } from "./portraits";
 import { Renderer } from "./render";
 import { sampleProject } from "./sample";
 import { SidePanel } from "./side";
@@ -54,6 +55,18 @@ hint("");
 
 // ── ピアノロールと編曲 ─────────────────────────
 const pr = new PianoRoll(store, view, derived, $("pr-canvas"), $<HTMLInputElement>("lyric-input"), hint);
+// 背景の立ち絵: 選んでいるトラックのボイスバンクと歌い手（エンジンの一覧が届く前はプロジェクトの値）
+pr.portraitSinger = () => {
+  const tr = store.track;
+  if (tr.kind === "audio") return null;
+  if (renderer.connected && renderer.info) {
+    const vb = renderer.voicebankOf(tr);
+    const sg = vb.singers.find((x) => x.name === tr.voice) ?? vb.singers[0];
+    return { voicebank: vb.key, singer: sg?.name ?? tr.voice, id: sg?.id };
+  }
+  return { voicebank: tr.voicebank ?? "", singer: tr.voice };
+};
+initPortraits(() => pr.redraw());
 const arr = new Arrangement(store, view, $("track-list"), $("arr-canvas"),
                             () => Math.max(0, pr.hc.w - KEY_W) / view.pxPerTick, hint, $("btn-add-track"), $("arr-resizer"));
 arr.fitHeight();
@@ -85,13 +98,17 @@ $("btn-export").innerHTML = `${ICONS.export}<span>${t("書き出し")}</span>`;
 $("btn-export").addEventListener("click", () => openExportDialog(store, renderer));
 $("btn-settings").innerHTML = ICONS.settings;
 // 言語を変えたら: 待っている自動保存を済ませてから読み込み直す（確認用の ?lang= は外す）
-$("btn-settings").addEventListener("click", () => openSettingsDialog(async (l) => {
+const openSettings = () => openSettingsDialog(async (l) => {
   setLang(l);
   await files.flushAutosave();
   const u = new URL(location.href);
   u.searchParams.delete("lang");
   location.replace(u.toString());
-}));
+});
+$("btn-settings").addEventListener("click", openSettings);
+// 上の帯の歯車（左の帯の歯車と同じ設定の画面を開く）
+$("btn-settings-top").innerHTML = ICONS.settings;
+$("btn-settings-top").addEventListener("click", openSettings);
 /** カードの見出し: 今のトラックの色・名前・歌い手。 */
 const updateCardHead = (): void => {
   const t = store.track;

@@ -341,4 +341,14 @@ export const en: Record<string, string> = {
   "書き出す音符がありません": "There are no notes to export",
   "USTX に書き出しました: {name}": "Exported USTX: {name}",
   "USTX として読めません": "Not readable as USTX",
+  // テーマと立ち絵（設定）
+  "テーマ": "Theme",
+  "画面とピアノロールの配色": "Colors of the editor and the piano roll",
+  "ダーク": "Dark",
+  "ライト": "Light",
+  "ピアノロールの立ち絵": "Piano roll portrait",
+  "選んでいる歌い手の立ち絵を背景に表示します": "Shows the selected singer's portrait in the background",
+  "立ち絵を表示する": "Show portrait",
+  "濃さ": "Opacity",
+  "設定（テーマ・立ち絵・言語・アクセントカラー）": "Settings (theme, portrait, language, accent color)",
 };

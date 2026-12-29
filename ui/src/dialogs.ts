@@ -1,11 +1,13 @@
-// ダイアログ: 書き出し（WAV）と設定（言語・差し色・mel の配色）。
+// ダイアログ: 書き出し（WAV）と設定（テーマ・立ち絵・言語・差し色・mel の配色）。
 import { buildExports, download, exportFileName, type ExportWhat } from "./export";
 import { getLang, type Lang, LANGS, t } from "./i18n";
 import type { Renderer } from "./render";
 import type { Store } from "./store";
 import {
-  ACCENT_PRESETS, DEFAULT_ACCENT, getAccent, getGpu, getMelMap, MEL_MAPS, type MelMapKey, melGradient, setAccent, setGpu,
+  ACCENT_PRESETS, getAccent, getGpu, getMelMap, MEL_MAPS, type MelMapKey, melGradient, setAccent, setGpu,
   setMelMap, trackColor,
+  getPortraitOpacity, getShowPortrait, getTheme, resetAccent, setPortraitOpacity, setShowPortrait,
+  setTheme, type ThemeName,
 } from "./theme";
 
 /** 画面の真ん中に出す枠。外側を押すか Esc で閉じる。 */
@@ -155,6 +157,15 @@ export function openSettingsDialog(onLang: (l: Lang) => void = () => undefined):
     const acc = getAccent();
     const mm = getMelMap();
     body.innerHTML = `
+      <div class="dlg-sub">${t("テーマ")}<span class="h-note">${t("画面とピアノロールの配色")}</span></div>
+      <div class="theme-cards">${([["dark", t("ダーク")], ["light", t("ライト")], ["universtars", "UniverStars"]] as Array<[ThemeName, string]>).map(([k, label]) => `
+        <button class="theme-card${k === getTheme() ? " on" : ""}" data-theme-card="${k}" aria-pressed="${k === getTheme()}">
+          <span class="theme-prev ${k}"></span><span class="theme-name">${label}</span></button>`).join("")}</div>
+      <div class="dlg-sub">${t("ピアノロールの立ち絵")}<span class="h-note">${t("選んでいる歌い手の立ち絵を背景に表示します")}</span></div>
+      <label class="check"><input id="portrait-on" type="checkbox"> ${t("立ち絵を表示する")}</label>
+      <div class="portrait-row${getShowPortrait() ? "" : " disabled"}"><span>${t("濃さ")}</span>
+        <input id="portrait-opacity" type="range" min="5" max="100" step="1" value="${Math.round(getPortraitOpacity() * 100)}"${getShowPortrait() ? "" : " disabled"}>
+        <span id="portrait-pct" class="muted">${Math.round(getPortraitOpacity() * 100)}%</span></div>
       <div class="dlg-sub">${t("画面の言語")}<span class="h-note">${t("変更するとページを再読み込みします（編集内容は自動保存から復元されます）")}</span></div>
       <div class="seg langs">${LANGS.map(([k, label]) => `<button data-lang="${k}" class="${k === getLang() ? "on" : ""}">${label}</button>`).join("")}</div>
       <div class="dlg-sub">${t("アクセントカラー")}<span class="h-note">${t("音符・選んだ所・つまみの色。トラックの色もここから作ります")}</span></div>
@@ -168,6 +179,17 @@ export function openSettingsDialog(onLang: (l: Lang) => void = () => undefined):
       <div class="dlg-sub">${t("エンジン")}</div>
       <label class="check" id="gpu-label"><input id="gpu-on" type="checkbox"> ${t("GPU で計算する（実験的・Chrome 向け。変更は読み込み直しで反映）")}</label>
       <div class="check-note" id="gpu-note" hidden></div>`;
+    for (const b of body.querySelectorAll<HTMLButtonElement>("[data-theme-card]")) {
+      b.addEventListener("click", () => { setTheme(b.dataset.themeCard as ThemeName); render(); });
+    }
+    const portraitOn = body.querySelector<HTMLInputElement>("#portrait-on")!;
+    portraitOn.checked = getShowPortrait();
+    portraitOn.addEventListener("change", () => { setShowPortrait(portraitOn.checked); render(); });
+    const opacity = body.querySelector<HTMLInputElement>("#portrait-opacity")!;
+    opacity.addEventListener("input", () => {
+      setPortraitOpacity(Number(opacity.value) / 100);
+      body.querySelector("#portrait-pct")!.textContent = opacity.value + "%";
+    });
     for (const b of body.querySelectorAll<HTMLButtonElement>("[data-lang]")) {
       b.addEventListener("click", () => {
         if (b.dataset.lang !== getLang()) onLang(b.dataset.lang as Lang);
@@ -179,7 +201,7 @@ export function openSettingsDialog(onLang: (l: Lang) => void = () => undefined):
     const pick = body.querySelector<HTMLInputElement>("#acc-pick")!;
     pick.addEventListener("input", () => setAccent(pick.value));
     pick.addEventListener("change", () => render());
-    body.querySelector("#acc-reset")!.addEventListener("click", () => { setAccent(DEFAULT_ACCENT); render(); });
+    body.querySelector("#acc-reset")!.addEventListener("click", () => { resetAccent(); render(); });
     for (const b of body.querySelectorAll<HTMLButtonElement>(".melmap")) {
       b.addEventListener("click", () => { setMelMap(b.dataset.k as MelMapKey); render(); });
     }

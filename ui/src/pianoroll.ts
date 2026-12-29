@@ -9,6 +9,7 @@ import type { Store } from "./store";
 import { t } from "./i18n";
 import { textOn, trackColor } from "./theme";
 import { KEY_W, RULER_H, type View } from "./view";
+import { drawPortrait, type SingerRef } from "./portraits";
 
 // pan: 表示をつかんで動かす（1 本指でスクロールするためのスマートフォン用の道具。音符には触らない）
 export type Tool = "select" | "draw" | "pitch" | "pan";
@@ -63,6 +64,8 @@ export class PianoRoll {
   showWave = true;
   /** 波形の元（main.ts でつなぐ）: 選んでいるトラックの句ごとの合成済みの波形（エフェクトの前、44.1 kHz）と、その頭の秒 */
   waveSource: () => Array<{ start: number; wav: Float32Array }> = () => [];
+  /** 背景の立ち絵の歌い手（main.ts でつなぐ）。null なら描かない */
+  portraitSinger: () => SingerRef | null = () => null;
   private drag: Drag | null = null;
   private editingId: number | null = null;
   private pressed: number | null = null; // 光らせている鍵盤（音高）
@@ -584,7 +587,7 @@ export class PianoRoll {
     // 帯の地（上端をぼかして、下ほど少し暗く）
     const g = ctx.createLinearGradient(0, bottom - WAVE_H - 16, 0, h);
     g.addColorStop(0, "rgba(0,0,0,0)");
-    g.addColorStop(1, "rgba(0,0,0,0.35)");
+    g.addColorStop(1, cssVar("--wave-shade") || "rgba(0,0,0,0.35)");
     ctx.fillStyle = g;
     ctx.fillRect(KEY_W, bottom - WAVE_H - 16, w - KEY_W, h - (bottom - WAVE_H - 16));
     ctx.fillStyle = cssVar("--accent");
@@ -635,6 +638,9 @@ export class PianoRoll {
     const t1 = v.xToTick(w);
     const bar = p.beatsPerBar * TPQ;
     drawTimeGrid(ctx, v, p.beatsPerBar, this.snapTicks(), RULER_H, h, w);
+
+    // 歌い手の立ち絵（背景・半透明。格子の上、音符より奥。canvas に描くのでマウス操作の邪魔をしない）
+    drawPortrait(ctx, this.portraitSinger(), { x: KEY_W, y: RULER_H, w: w - KEY_W, h: h - RULER_H });
 
     const region = trackRegion(track, p.beatsPerBar);
     const rx0 = v.tickToX(region.start);

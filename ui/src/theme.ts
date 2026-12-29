@@ -19,6 +19,14 @@ export const MEL_MAPS: Record<MelMapKey, { label: string; stops: string[] }> = {
   sumi: { label: t("墨"), stops: ["#0b0d16", "#3a3d4c", "#8a8ea0", "#e8e9ee"] },
 };
 
+/** 画面のテーマ。dark は今までの見た目（既定）。style.css の :root[data-theme="…"] と対応する */
+export type ThemeName = "dark" | "light" | "universtars";
+export const THEMES: ThemeName[] = ["dark", "light", "universtars"];
+/** テーマごとの差し色の既定（使う人が差し色を選んでいなければ、これを使う） */
+const THEME_ACCENT: Record<ThemeName, string> = { dark: DEFAULT_ACCENT, light: "#5b6ee1", universtars: "#ff8fd0" };
+
+export const DEFAULT_PORTRAIT_OPACITY = 0.35;
+
 interface Settings {
   accent: string;
   melMap: MelMapKey;
@@ -27,16 +35,30 @@ interface Settings {
   gpu: boolean;
   /** 使う人が GPU の設定を自分で変えたか（既定がオフだった頃に一緒に保存された false を、選んだものとして扱わない） */
   gpuChosen?: boolean;
+  theme: ThemeName;
+  /** 使う人が差し色を自分で選んだか（選んでいなければテーマの既定の差し色） */
+  accentChosen?: boolean;
+  portrait: boolean;
+  portraitOpacity: number;
 }
 
 const KEY = "svs-editor-settings";
-let settings: Settings = { accent: DEFAULT_ACCENT, melMap: "fuji", gpu: true };
+let settings: Settings = { accent: DEFAULT_ACCENT, melMap: "fuji", gpu: true, theme: "dark", portrait: true, portraitOpacity: DEFAULT_PORTRAIT_OPACITY };
 const listeners: Array<() => void> = [];
 
 export function loadSettings(): void {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings>;
-    if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) settings.accent = s.accent.toLowerCase();
+    if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) {
+      settings.accent = s.accent.toLowerCase();
+      // 以前の版には accentChosen が無い: 既定と違う色なら自分で選んだ色として扱う
+      settings.accentChosen = typeof s.accentChosen === "boolean" ? s.accentChosen : settings.accent !== DEFAULT_ACCENT;
+    }
+    if (s.theme && THEMES.includes(s.theme)) settings.theme = s.theme;
+    if (typeof s.portrait === "boolean") settings.portrait = s.portrait;
+    if (typeof s.portraitOpacity === "number" && Number.isFinite(s.portraitOpacity)) {
+      settings.portraitOpacity = Math.max(0, Math.min(1, s.portraitOpacity));
+    }
     if (s.melMap && s.melMap in MEL_MAPS) settings.melMap = s.melMap;
     if (s.gpuChosen && typeof s.gpu === "boolean") {
       settings.gpu = s.gpu;
@@ -56,9 +78,31 @@ function save(): void {
   }
 }
 
-export const getAccent = (): string => settings.accent;
+export const getAccent = (): string => (settings.accentChosen ? settings.accent : THEME_ACCENT[settings.theme]);
 export const getMelMap = (): MelMapKey => settings.melMap;
 export const getGpu = (): boolean => settings.gpu;
+export const getTheme = (): ThemeName => settings.theme;
+export const getShowPortrait = (): boolean => settings.portrait;
+export const getPortraitOpacity = (): number => settings.portraitOpacity;
+export const accentChosen = (): boolean => !!settings.accentChosen;
+
+export function setTheme(name: ThemeName, persist = true): void {
+  settings.theme = name;
+  if (persist) save();
+  applyTheme();
+}
+
+export function setShowPortrait(on: boolean, persist = true): void {
+  settings.portrait = on;
+  if (persist) save();
+  for (const f of listeners) f();
+}
+
+export function setPortraitOpacity(v: number, persist = true): void {
+  settings.portraitOpacity = Math.max(0, Math.min(1, v));
+  if (persist) save();
+  for (const f of listeners) f();
+}
 
 /** GPU を使うか（次に画面を読み込み直したときから効く。URL の ?gpu=1・?gpu=0 はこれより優先） */
 export function setGpu(on: boolean, persist = true): void {
@@ -68,8 +112,16 @@ export function setGpu(on: boolean, persist = true): void {
 }
 
 /** persist = false: 保存しない（画面の確認用。使う人の設定を変えないため） */
+/** 差し色をテーマの既定に戻す */
+export function resetAccent(): void {
+  settings.accentChosen = false;
+  save();
+  applyTheme();
+}
+
 export function setAccent(hex: string, persist = true): void {
   settings.accent = hex.toLowerCase();
+  settings.accentChosen = true;
   if (persist) save();
   applyTheme();
 }
@@ -141,8 +193,8 @@ const HUE_STEPS = [0, 97, -60, 40, 180, -120, 140, -25];
 const LEGACY = new Set(["#86b43c", "#3d7bb5", "#c47a3a", "#9a5fc0", "#3aa6a0", "#c0566e", "#4f6f93"]);
 
 function autoColor(i: number): string {
-  if (i === 0) return settings.accent;
-  const [h, s, l] = rgbToHsl(hexToRgb(settings.accent));
+  if (i === 0) return getAccent();
+  const [h, s, l] = rgbToHsl(hexToRgb(getAccent()));
   let hue = (((h + HUE_STEPS[i % HUE_STEPS.length]) % 360) + 360) % 360;
   // 自動の色は黄緑〜緑（70〜160°）を避ける（ほかの歌声合成のエディタの色に寄らないように）。差し色に選んだときは別
   if (hue > 70 && hue < 160) hue = hue < 115 ? 45 : 175;
@@ -158,7 +210,7 @@ export function trackColor(p: Project, t: Track): string {
 /** mel の色の対応表（256 色 × RGBA）。 */
 export function melLut(): Uint8Array {
   const k = settings.melMap;
-  const a = settings.accent;
+  const a = getAccent();
   const stops = k === "accent" ? ["#0b0d16", mix("#0b0d16", a, 0.35), a, mix(a, "#ffffff", 0.6), "#ffffff"]
     : MEL_MAPS[k].stops;
   const out = new Uint8Array(256 * 4);
@@ -173,7 +225,7 @@ export function melLut(): Uint8Array {
 
 /** CSS のグラデーション（設定の画面の見本用）。 */
 export function melGradient(k: MelMapKey): string {
-  const a = settings.accent;
+  const a = getAccent();
   const stops = k === "accent" ? ["#0b0d16", mix("#0b0d16", a, 0.35), a, mix(a, "#ffffff", 0.6), "#ffffff"]
     : MEL_MAPS[k].stops;
   return `linear-gradient(90deg, ${stops.join(", ")})`;
@@ -181,7 +233,9 @@ export function melGradient(k: MelMapKey): string {
 
 /** 差し色から作る CSS の変数を入れ、canvas に描き直しを頼む。 */
 export function applyTheme(): void {
-  const a = settings.accent;
+  const a = getAccent();[settings.theme];
+  document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.style.colorScheme = settings.theme === "light" ? "light" : "dark";
   const root = document.documentElement.style;
   root.setProperty("--accent", a);
   root.setProperty("--accent-hi", mix(a, "#ffffff", 0.25));

@@ -1,0 +1,35 @@
+{
+  "_comment": "Piano roll portraits. 'file' is relative to this folder. Each entry matches a singer by voicebank key + singer name (or speaker id). 'aliases' are extra names that also match (case-insensitive). Singers with no entry show no portrait.",
+  "portraits": [
+    {
+      "voicebank": "dudu",
+      "singer": "Tsuyone_Dudu",
+      "id": 1,
+      "file": "web/dudu.webp",
+      "aliases": [
+        "dudu",
+        "Tsuyone Dudu"
+      ]
+    },
+    {
+      "voicebank": "kazuo_rinly",
+      "singer": "Otomi_Kazuo",
+      "id": 1,
+      "file": "web/kazuo.webp",
+      "aliases": [
+        "kazuo",
+        "Otomi Kazuo"
+      ]
+    },
+    {
+      "voicebank": "kazuo_rinly",
+      "singer": "Otozora_Rinly",
+      "id": 2,
+      "file": "web/rinly.webp",
+      "aliases": [
+        "rinly",
+        "Otozora Rinly"
+      ]
+    }
+  ]
+}
