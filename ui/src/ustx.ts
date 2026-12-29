@@ -34,6 +34,8 @@ interface UstxCurve { abbr?: string; xs?: number[]; ys?: number[] }
 interface UstxPart { track_no?: number; position?: number; name?: string; notes?: UstxNote[]; curves?: UstxCurve[] }
 interface UstxDoc {
   bpm?: number; resolution?: number; tempos?: Array<{ position: number; bpm: number }>;
+  beat_per_bar?: number; beat_unit?: number;
+  time_signatures?: Array<{ bar_position?: number; beat_per_bar?: number; beat_unit?: number }>;
   tracks?: Array<{ track_name?: string }>; voice_parts?: UstxPart[];
 }
 
@@ -107,7 +109,19 @@ export function parseUstx(text: string): ScoreResult {
     tracks.push(track);
   }
   if (breaths) warnings.push(tx("ブレスの記号 {n} 個を休符にしました", { n: breaths }));
-  return { bpm, tracks, warnings };
+  // 拍子: time_signatures の最初（無ければ beat_per_bar）。VocaTab は 4 分音符を 1 拍にするので、分母が 4 のときだけ使う
+  const ts = [...(doc.time_signatures ?? [])].sort((a, b) => Number(a.bar_position ?? 0) - Number(b.bar_position ?? 0))[0];
+  const bpb = Number(ts?.beat_per_bar ?? doc.beat_per_bar);
+  const unit = Number(ts?.beat_unit ?? doc.beat_unit ?? 4);
+  let beatsPerBar: number | undefined;
+  if (bpb >= 1 && bpb <= 16) {
+    if (unit === 4) beatsPerBar = Math.round(bpb);
+    else warnings.push(tx("拍子の分母が {unit} なので、拍子は変えていません", { unit }));
+  }
+  if (new Set((doc.time_signatures ?? []).map((x) => String(x.beat_per_bar) + "/" + String(x.beat_unit))).size > 1) {
+    warnings.push(tx("拍子が途中で変わります（未対応）。最初の拍子を使います"));
+  }
+  return { bpm, tracks, warnings, ...(beatsPerBar ? { beatsPerBar } : {}) };
 }
 
 // ── 書き出し ───────────────────────────────────

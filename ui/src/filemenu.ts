@@ -7,6 +7,7 @@ import {
   autosave, bundle, clearAutosave, migrate, missingAudio, openBundle, relink, serialize,
 } from "./projectfile";
 import { parseScoreFile, type ScoreResult } from "./score";
+import type { ChrTrack } from "./chrproject";
 import { toUstx } from "./ustx";
 import { addOrCycleBreath } from "./breath";
 import type { BreathContext } from "./derive";
@@ -23,6 +24,9 @@ type PickerWindow = Window & {
 };
 const w = window as PickerWindow;
 const PROJECT_TYPES = [{ description: tx("VocaTab のプロジェクト"), accept: { "application/json": [".svsproj"] } }];
+/** 「開く」で読める、ほかのソフトのプロジェクト（UST は UTAU、USTX は OpenUtau、chrproject は pip!Synthesizer） */
+const SCORE_PROJECT_EXTS = [".ust", ".ustx", ".chrproject"];
+const OPEN_ACCEPT = ".svsproj,.json,.zip,.ust,.ustx,.chrproject";
 
 export class FileMenu {
   private handle: FsHandle | null = null; // 開いた・保存したファイル（上書き保存の先）
@@ -100,7 +104,7 @@ export class FileMenu {
     Object.assign(m.style, { left: `${r.left}px`, top: `${r.bottom + 4}px` });
     const items: Array<[string, string, () => void]> = [
       [tx("新規"), tx("サンプル曲から始める"), () => void this.newProject()],
-      [tx("開く"), tx("⌘O　.svsproj か、音声も含めた .zip"), () => void this.openFile()],
+      [tx("開く"), tx("⌘O　.svsproj・音声も含めた .zip・UST・USTX・.chrproject"), () => void this.openFile()],
       [tx("保存"), "⌘S", () => void this.save()],
       [tx("名前を付けて保存"), "⇧⌘S", () => void this.saveAs()],
       [tx("音声も含めて書き出す"), tx("伴奏の音声もまとめた .zip"), () => void this.saveBundle()],
@@ -142,11 +146,13 @@ export class FileMenu {
     try {
       if (w.showOpenFilePicker) {
         [handle] = await w.showOpenFilePicker({
-          types: [...PROJECT_TYPES, { description: tx("音声も含めたプロジェクト"), accept: { "application/zip": [".zip"] } }],
+          types: [...PROJECT_TYPES, { description: tx("音声も含めたプロジェクト"), accept: { "application/zip": [".zip"] } },
+                  { description: tx("ほかのソフトのプロジェクト（UST・USTX・.chrproject）"),
+                    accept: { "application/octet-stream": SCORE_PROJECT_EXTS } }],
         });
         file = await handle.getFile();
       } else {
-        file = await pickFile(".svsproj,.json,.zip");
+        file = await pickFile(OPEN_ACCEPT);
       }
     } catch {
       return; // 選ばずに閉じた
@@ -155,10 +161,15 @@ export class FileMenu {
     await this.loadFile(file, handle);
   }
 
-  /** ファイルを開く（.svsproj または .zip）。 */
+  /** ファイルを開く（.svsproj・.zip、または UST・USTX・.chrproject を新しいプロジェクトとして）。 */
   async loadFile(file: File, handle: FsHandle | null = null): Promise<void> {
     try {
       const buf = await file.arrayBuffer();
+      const ext = (file.name.toLowerCase().match(/\.[^.]+$/) ?? [""])[0];
+      if (SCORE_PROJECT_EXTS.includes(ext)) {
+        await this.openScoreProject(file, buf);
+        return;
+      }
       const isZip = new Uint8Array(buf, 0, 2).every((b, i) => b === [0x50, 0x4b][i]);
       const p = isZip ? await openBundle(buf) : migrate(new TextDecoder().decode(buf));
       this.handle = isZip ? null : handle; // zip は上書きしない（次の保存は名前を付けて）
@@ -170,6 +181,56 @@ export class FileMenu {
     } catch (e) {
       window.alert(tx("開けませんでした: {name}", { name: file.name }) + `\n${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+
+  /** UST・USTX・.chrproject を新しいプロジェクトとして開く（今のプロジェクトは置き換わる。音符の位置はそのまま）。
+   *  保存は .svsproj になるので、元のファイルには上書きしない（次の保存は「名前を付けて保存」）。 */
+  private async openScoreProject(file: File, buf: ArrayBuffer): Promise<void> {
+    const j = await parseScoreFile(file.name, buf);
+    const tracks = j.tracks.filter((t) => t.notes.length);
+    if (!tracks.length) throw new Error(tx("歌の音符が見つかりませんでした"));
+    const cur = this.store.project.tracks.find((x) => !isAudioTrack(x));
+    const beatsPerBar = j.beatsPerBar ?? 4;
+    const p: Project = { bpm: Math.round(j.bpm * 100) / 100, beatsPerBar, tracks: [], activeTrack: 0 };
+    const base = file.name.replace(/\.[^.]+$/, "");
+    let nextId = 1;
+    let breaths = 0;
+    for (const t of tracks) {
+      const c = t as ChrTrack;
+      const who = this.pickVoice(t.notes.map((n) => n.lyric), { voice: cur?.voice ?? "ritsu", voicebank: cur?.voicebank })
+        ?? { voice: cur?.voice ?? "ritsu", voicebank: cur?.voicebank };
+      const tr: Track = {
+        id: p.tracks.length + 1, name: tracks.length > 1 && t.name ? t.name : (t.name || base),
+        voice: who.voice, voicebank: who.voicebank,
+        color: c.color ?? "", mute: !!c.mute, solo: !!c.solo, base: defaultBase(),
+        params: {}, notes: t.notes.map((n) => ({ id: nextId++, onset: n.onset, dur: n.dur, pitch: n.pitch, lyric: n.lyric,
+                                                  attrs: { ...defaultAttrs(), ...(n.iMod !== undefined ? { iMod: n.iMod } : {}),
+                                                           ...(n.vMod !== undefined ? { vMod: n.vMod } : {}),
+                                                           ...(n.vib ? { vib: { ...n.vib } } : {}) } })),
+      };
+      if (c.gain !== undefined) tr.gain = c.gain;
+      if (c.pan !== undefined) tr.pan = c.pan;
+      for (const [k, cv] of Object.entries(t.params ?? {})) {
+        if (cv) tr.params[k as ParamKey] = { pts: cv.pts.map(([x, y]) => [x, y] as [number, number]), interp: cv.interp };
+      }
+      tr.region = trackRegion(tr, beatsPerBar);
+      const ctx = this.breathContext(tr);
+      if (ctx) {
+        t.notes.forEach((n, i) => {
+          if (n.breath && addOrCycleBreath(tr.notes[i], ctx)) breaths++;
+        });
+      }
+      p.tracks.push(tr);
+    }
+    this.handle = null;
+    this.dirty = false;
+    this.store.load(p, base);
+    this.onOpen(this.store.track);
+    const n = tracks.reduce((a, t) => a + t.notes.length, 0);
+    const notes = j.warnings.concat(breaths ? [tx("ブレスを {n} 個入れました", { n: breaths })] : []);
+    this.hint(tx("プロジェクトとして開きました: {name}（{tracks} トラック、{notes} 音符、テンポ {bpm}、拍子 {bpb}/4）",
+                 { name: file.name, tracks: tracks.length, notes: n, bpm: p.bpm, bpb: beatsPerBar }) +
+      (notes.length ? tx("　注意: {w}", { w: notes.join(" / ") }) : ""));
   }
 
   /** 開いた（自動保存から戻した）プロジェクトに足りない伴奏があれば、つなぎ直しの画面を出す。 */

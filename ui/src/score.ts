@@ -21,6 +21,8 @@ export interface ScoreResult {
   bpm: number;
   tracks: ScoreTrack[];
   warnings: string[];
+  /** 1 小節の拍の数（4 分音符 = 1 拍）。ファイルに書いてあるときだけ */
+  beatsPerBar?: number;
 }
 
 const TPQ = 480;
@@ -60,7 +62,11 @@ function toTrack(name: string, notes: RawNote[]): ScoreTrack {
 //   カタカナ→ひらがな、「・」「＼」（声門閉鎖・母音の抜き）→ 伸ばし、
 //   「息」「息吸」「息捨」「吸」「ブレス」「br」→ 休符（次の音符にブレスを入れる印）、
 //   仮名でも音素の並びでもない語（「ust by …」のような覚え書き）→ 休符（注意を出す）
-const VCV_PREFIX = /^(?:-|[aiueonAIUEON])\s+(\S+)$/;
+// 「?e R_G3」のように「?」で始まる連続音の書き方もある
+const VCV_PREFIX = /^(?:\?(?:-|[aiueonAIUEON])?|-|[aiueonAIUEON])\s+(\S+)$/;
+// 仮名の後ろの音高の接尾辞「す_C3」「ん_D#4」「R_G3」と、数字の接尾辞「く2」
+const PITCH_SUFFIX = /^(.+?)_[A-Ga-g][#♯b♭]?-?\d$/;
+const DIGIT_SUFFIX = /^(.*[^\x00-\x7f])\d+$/;
 // 仮名の部分は ↑↓ で終わらない（↑↓ は ASCII でないので、外さないと「み↓S」が「み↓」で止まる）
 const KANA_SUFFIX = /^(.*[^\x00-\x7f↑↓])(?:[A-G]#?\d|[A-Za-z↑↓]{1,3})$/;
 const EXTEND_MARKS = new Set(["・", "＼", "\\"]);
@@ -80,6 +86,10 @@ export function normalizeUstLyric(raw: string): UstLyric {
   const m = VCV_PREFIX.exec(s);
   const vcv = m !== null;
   if (m) s = m[1];
+  const ps = PITCH_SUFFIX.exec(s);
+  if (ps) s = ps[1];
+  const ds = DIGIT_SUFFIX.exec(s);
+  if (ds) s = ds[1];
   s = s.replace(KANA_SUFFIX, "$1");
   if (EXTEND_MARKS.has(s)) s = "-";
   if (BREATH_LYRICS.test(s)) return { lyric: "", rest: true, breath: true, vcv, unreadable: false };
@@ -263,6 +273,7 @@ export async function parseScoreFile(name: string, buf: ArrayBuffer): Promise<Sc
   if (ext === ".ustx") return (await import("./ustx")).parseUstx(new TextDecoder().decode(buf));
   if (ext === ".svp") return (await import("./svp")).parseSvp(new TextDecoder().decode(buf));
   if (ext === ".ust") return parseUst(new Uint8Array(buf));
+  if (ext === ".chrproject") return (await import("./chrproject")).parseChrProject(new TextDecoder().decode(buf));
   if (ext === ".mxl") return parseMusicXml(await mxlText(buf));
   if (ext === ".musicxml" || ext === ".xml") return parseMusicXml(new TextDecoder().decode(buf));
   throw new Error(tx("読める楽譜は UST・USTX・SVP と MusicXML（.musicxml・.xml・.mxl）です: {name}", { name }));
