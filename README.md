@@ -44,7 +44,7 @@ e envie o `web_index.json` e o `web.json` novos.
 ## Licenças e créditos
 
 - **Código:** MIT (`LICENSE`), como o VocaTab; código de terceiros em `THIRD_PARTY_NOTICES.md`.
-- **Vozes:** Otomi Kazuo (Felipe Souza) e Otozora Rinly (UniverStars), publicadas com a permissão dos dois.
+- **Vozes:** Otomi Kazuo (Felipe Souza) , Otozora Rinly (UniverStars), Tsuyone Dudu (Dudu; UniverStars) publicadas com a permissão dos dois.
 - **Modelos das vozes** (`voicebanks/kazuo_rinly/`): ajustados a partir do
   [LeapSinger](https://github.com/wavtechyukky/LeapSinger) v2 e do [PrettyPitch](https://github.com/wavtechyukky/PrettyPitch),
   cujos modelos base foram treinados com os bancos de voz Oniku Kurumi, Natsume Yuuri e Namine Ritsu. **Uso pessoal
